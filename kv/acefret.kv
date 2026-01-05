@@ -1,0 +1,195 @@
+#:import rgb kivy.utils.get_color_from_hex
+#:import dp kivy.metrics.dp
+
+#:set navy_b rgb("#1b1f4b")
+#:set white (1,1,1,1)
+#:set prog_green rgb("#4caf50")
+#:set Lgreen rgb("#a5d6a7")
+#:set warm_yellow rgb("#DDCCAA")
+#:set gold rgb("#B2C377FF")
+#:set bluegrey rgb("#263269")
+#:set red (.8, .1, .1, 1.)
+#:set purple (.7, .1, .6, 1)
+#:set green rgb("#55AA22")
+#:set teal rgb("#008080")
+#:set grey (.7, .7, .7, 1.)
+
+<CLabel@Label>:
+	size_hint: None, None
+	size: self.texture_size
+	bold: True
+	markup: True
+	
+<MainScreen>:
+	Image:
+		source: "images/guitar_bg.png"
+		size_hint: None, None
+		keep_ratio: False
+		size: root.size
+		allow_stretch: True
+	Image:
+		id: icon
+		source: "images/icon2.png"
+		size: 50, 30
+		size_hint: None, None
+		pos: 20, root.height - self.height - 15
+	CLabel:
+		id: title
+		text: "Ace Fret"
+		height: "40dp"
+		font_size: "25dp"
+		halign: "left"
+		x: icon.right + 10
+		y: icon.center_y - self.height//2
+		padding: [20]
+		bold: True
+		
+	FlashCard:
+		id: card
+		pos: root.center_x-self.width/2, title.y - self.height - 20
+		note_text: app.current_note
+		sub_text: app.played_note
+	
+	MDIconButton:
+		id: exitbtn
+		icon: "close"
+		pos: root.width - self.width, root.height - self.height
+		# md_bg_color: red
+		icon_color: red
+		theme_icon_color: "Custom"
+		on_release:
+			app.stop_session()
+			exit()
+	Widget:
+		id: stat_panel
+		size_hint: None, None
+		size: dp(root.width - 40), dp(70)
+		pos: root.center_x - self.width/2, card.y - self.height - 40
+		canvas.before:
+			Color:
+				rgba: bluegrey
+			Rectangle:
+				size: self.size
+				pos: self.pos
+		CLabel:
+			text: f"Score: [color=#22aa66]{app.notes_answered_correctly}[/color]/{app.total_note_count}"
+			pos: stat_panel.x + 50, stat_panel.center_y - self.height/2
+		CLabel:
+			text: "Cards Left: " + str(app.total_note_count - app.note_count)
+			color: gold
+			x: stat_panel.right - 50 - self.width
+			y: stat_panel.center_y - self.height/2
+	
+	CLabel:
+		id: result_perc
+		x: root.center_x - self.width//2
+		y: stat_panel.y - self.height - (20)
+		font_size: "21dp"
+		color: white
+		text: f"Result: {round(app.calculated_percentage_accuracy, 2)}%"
+		#opacity: 1 if app.session_is_completed else 0
+	
+	CLabel:
+		id: speed_title
+		text: "Speed"
+		pos: stat_panel.x + 20, result_perc.y - self.height - 20
+	MDSlider:
+		id: slider
+		min: 5
+		max: 70
+		step: 1
+		size_hint: None, None
+		size: root.width//3, dp(50)
+		pos: speed_title.right+20, speed_title.center_y - self.height/2
+		hint_text: True
+		thumb_active_color: purple
+		track_active_color: purple
+		track_inactive_color: bluegrey
+		on_value:
+			app.cpm = args[1]
+	CLabel:
+		id: cpm_label
+		x: slider.right + 20
+		y: slider.center_y - self.height/2
+		text: str(app.cpm) + " cards/min"
+		
+	MDRaisedButton:
+		id: startbtn
+		size: "150dp", "70dp"
+		pos_hint: {"center_x": 0.5}
+		y: slider.y - self.height - 50
+		text: "Start" if not app.has_started_session else "Stop"
+		md_bg_color: red if self.text == "Stop" else teal
+		on_release: [app.start_session, app.stop_session][self.text=="Stop"]()
+		
+	MDRaisedButton:
+		size: "230dp", "90dp"
+		size_hint: None, None
+		pos_hint: {"center_x": 0.5}
+		y: startbtn.y - self.height - 10
+		text: "Pause" if (not app.session_is_paused or not app.has_started_session) else "Resume"
+		md_bg_color: bluegrey
+		on_release: [app.pause_session, app.resume_session][app.session_is_paused]()
+
+	BoxLayout:
+		height: 50
+		size_hint: .9, None
+		pos_hint: {"center_x": 0.5, "y": 0.05}
+		CheckBox:
+			id: strict_mode_switch
+			# size_hint: None, None
+			size: 60, 60
+			# pos: stat_panel.x + 50, startbtn.y - self.height - 100
+			on_active: app.strict_mode = args[1]
+			thumb_color_inactive: white
+			track_color_inactive: grey
+			thumb_color_active: purple
+			track_color_active: white
+			color: green
+			pos_hint: {"center_y": 0.5}
+			#thumb_color_active: gold
+			#active_color: gold
+				
+		CLabel:
+			# x: strict_mode_switch.right + 20
+			# y: strict_mode_switch.center_y - self.height /2
+			text: "Strict mode is " + ["ON", "OFF"][not app.strict_mode] + ". Note octaves %s match."%(["must","need not"][not app.strict_mode])
+			color: white
+			font_size: "15dp"
+			width: "120dp"
+			pos_hint: {"center_y": 0.5}
+			
+<FlashCard>:
+	size_hint: None, None
+	size: "200dp", "150dp"
+	canvas.before:
+		Color:
+			rgba: rgb("#CCBB9988") if not app.got_correct_pitch else rgb("#00808088")
+		RoundedRectangle:
+			size: self.size
+			radius: [20]
+			pos: self.x + 10, self.y - 10
+		Color:
+			rgb: warm_yellow if not app.got_correct_pitch else teal
+		RoundedRectangle:
+			size: self.size
+			radius: [20]
+			pos: self.pos
+	
+	Label:
+		text: root.note_text
+		bold: True
+		font_size: "35dp"
+		size_hint: None, None
+		size: self.texture_size
+		pos: root.center_x - self.width/2, root.center_y - self.height/2
+		color: bluegrey if not app.got_correct_pitch else white
+	Label:
+		text: root.sub_text
+		color: red if not app.got_correct_pitch else white
+		size_hint: None, None
+		size: self.texture_size
+		y: root.y + 10
+		x: root.center_x - self.width/2
+		bold: True
+		font_size: "25dp"
